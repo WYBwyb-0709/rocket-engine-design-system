@@ -1,0 +1,65 @@
+/* ==========================================================================
+   设计令牌 · 紫晶 / 警戒黄 · 终末地工业风
+   ========================================================================== */
+:root {
+  color-scheme: dark;
+
+  /* 底色 */
+  --bg-0: #06060a;
+  --bg-1: #0a0910;
+  --bg-2: #0f0d16;
+  --bg-3: #14111d;
+
+  /* 文字 */
+  --ink-1: #ece9f6;
+  --ink-2: #a9a3ba;
+  --ink-3: #958eae;
+  --ink-4: #837c99;
+
+  /* 主色：由 H/S/L 三个令牌派生，界面内可调（theme.js 写入 inline style） */
+  --accent-h: 260;
+  --accent-s: 100%;
+  --accent-l: 73.5%;
+  --violet: hsl(var(--accent-h) var(--accent-s) var(--accent-l));
+  --violet-bright: hsl(var(--accent-h) var(--accent-s) calc(var(--accent-l) + 11%));
+  --violet-deep: hsl(var(--accent-h) calc(var(--accent-s) - 28%) calc(var(--accent-l) - 17%));
+  --violet-ink: #0b0713;
+  --amber: #f5b301;
+  --amber-soft: rgba(245, 179, 1, 0.14);
+  --danger: #ff5f6d;
+  --danger-soft: rgba(255, 95, 109, 0.12);
+  --ok: #5fe3b4;
+  --ok-soft: rgba(95, 227, 180, 0.12);
+
+  /* 线与玻璃 */
+  --line: rgba(255, 255, 255, 0.075);
+  --line-strong: rgba(255, 255, 255, 0.14);
+  --line-accent: rgba(166, 120, 255, 0.42);
+  --glass-tint: rgba(18, 15, 27, 0.52);
+  --glass-tint-strong: rgba(13, 11, 20, 0.68);
+  --glass-blur: 26px;
+  --glass-sat: 155%;
+
+  /* 圆角 / 切角 */
+  --r-lg: 18px;
+  --r-md: 12px;
+  --r-sm: 8px;
+  --chamfer: 7px;
+
+  /* 字体 */
+  --font-sans: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC",
+    "Noto Sans CJK SC", system-ui, sans-serif;
+  --font-mono: "Bahnschrift", "DIN Alternate", "JetBrains Mono", "Consolas",
+    "SFMono-Regular", monospace;
+
+  /* 动效 */
+  --ease: cubic-bezier(0.22, 0.8, 0.24, 1);
+  --fast: 140ms;
+  --med: 240ms;
+  --slow: 420ms;
+
+  /* 尺寸 */
+  --topbar-h: 68px;
+  --status-h: 30px;
+  --gutter: 20px;
+}

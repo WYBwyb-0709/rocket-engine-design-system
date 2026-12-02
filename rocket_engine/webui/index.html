@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>火箭发动机设计系统 v19.0</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b0812'/%3E%3Cpath d='M16 5l6 7v9l-6 6-6-6v-9z' fill='none' stroke='%23a678ff' stroke-width='1.4'/%3E%3Cpath d='M16 9v13' stroke='%23c3a4ff' stroke-width='1'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/ui/css/tokens.css">
+  <link rel="stylesheet" href="/ui/css/app.css">
+</head>
+<body>
+
+<!-- 背景场景：玻璃需要可被折射的内容 -->
+<div class="scene" aria-hidden="true">
+  <div class="scene__grid"></div>
+  <div class="scene__glow scene__glow--violet" data-parallax="14"></div>
+  <div class="scene__glow scene__glow--cool" data-parallax="8"></div>
+  <div class="scene__glow scene__glow--amber" data-parallax="10"></div>
+  <div class="scene__horizon"></div>
+  <div class="scene__noise"></div>
+  <div class="scene__meta">SECTOR 07 · TEST STAND / PURPLE CHANNEL</div>
+</div>
+
+<div class="shell" id="app">
+
+  <!-- 顶部命令条 -->
+  <header class="topbar glass" id="topbar">
+    <i class="grain"></i>
+    <div class="brand">
+      <div class="brand__mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none">
+          <path d="M12 2.6l4.6 6.2v6.1L12 19.7l-4.6-4.8V8.8z"
+                stroke="#d9c6ff" stroke-width="1.2" stroke-linejoin="round"/>
+          <path d="M12 5.6v11.4" stroke="#a678ff" stroke-width="0.9"/>
+          <path d="M7.4 12.6L4.2 16v3.2l3.2-2.6M16.6 12.6L19.8 16v3.2l-3.2-2.6"
+                stroke="#a678ff" stroke-width="1" stroke-linecap="round"
+                stroke-linejoin="round"/>
+          <path d="M9.6 21.2L12 19.7l2.4 1.5" stroke="rgba(245,179,1,.75)"
+                stroke-width="1" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="brand__text">
+        <div class="brand__title">火箭发动机设计系统</div>
+        <div class="brand__sub">ROCKET ENGINE DESIGN · V19.0</div>
+      </div>
+    </div>
+
+    <div class="topbar__actions">
+      <button class="btn btn--primary" id="btn-design" type="button">
+        开始设计 <kbd>Ctrl ↵</kbd>
+      </button>
+      <button class="btn" id="btn-estimate" type="button">快速估算</button>
+      <button class="btn btn--danger" id="btn-cancel" type="button" disabled>取消</button>
+      <span class="divider"></span>
+      <button class="icon-btn" id="btn-preview" title="3D 预览" type="button" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3">
+          <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/>
+          <path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>
+        </svg>
+      </button>
+      <button class="icon-btn" id="btn-accel" title="加速后端 / CPU · OpenGL · CUDA" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3">
+          <rect x="7" y="7" width="10" height="10" rx="1.6"/>
+          <path d="M10 4v3M14 4v3M10 17v3M14 17v3M4 10h3M4 14h3M17 10h3M17 14h3"/>
+        </svg>
+      </button>
+      <button class="icon-btn" id="btn-theme" title="界面配色 / THEME" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3">
+          <circle cx="12" cy="12" r="3.1"/>
+          <path d="M12 4.2v2.1M12 17.7v2.1M4.2 12h2.1M17.7 12h2.1
+                   M6.4 6.4l1.5 1.5M16.1 16.1l1.5 1.5
+                   M17.6 6.4l-1.5 1.5M7.9 16.1l-1.5 1.5"/>
+        </svg>
+      </button>
+      <button class="icon-btn" id="btn-help" title="帮助 (F1)" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3">
+          <circle cx="12" cy="12" r="8.5"/>
+          <path d="M9.6 9.3a2.5 2.5 0 114 2c-.9.6-1.6 1.1-1.6 2.3"/>
+          <circle cx="12" cy="17" r=".8" fill="currentColor" stroke="none"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="sys sys--idle" id="sys" aria-live="polite">
+      <span class="sys__diamond"></span>
+      <span class="sys__text" id="sys-text">待机</span>
+    </div>
+  </header>
+
+  <!-- 主工作区 -->
+  <main class="workspace">
+
+    <!-- 左：参数 -->
+    <section class="card card--input glass" id="input-card" aria-label="设计参数">
+      <i class="grain"></i>
+      <i class="corner tl"></i><i class="corner tr"></i>
+      <i class="corner bl"></i><i class="corner br"></i>
+
+      <header class="card__head">
+        <div class="card__index">01</div>
+        <div>
+          <h2 class="card__title">设计参数</h2>
+          <p class="card__sub">PARAMETERS / INPUT</p>
+        </div>
+        <div class="card__tools">
+          <select class="mini-select" id="preset-select" aria-label="参数预设"></select>
+          <button class="mini" id="preset-save" type="button" title="保存当前参数为 JSON">保存</button>
+          <button class="mini" id="preset-load" type="button" title="载入自定义预设">载入</button>
+          <button class="mini" id="preset-reset" type="button" title="恢复热试车默认">重置</button>
+        </div>
+      </header>
+
+      <nav class="tabs" id="param-tabs" role="tablist">
+        <button class="tab is-on" data-tab="overall" role="tab" type="button">总体</button>
+        <button class="tab" data-tab="cooling" role="tab" type="button">冷却与结构</button>
+        <button class="tab" data-tab="geometry" role="tab" type="button">几何</button>
+        <button class="tab" data-tab="print" role="tab" type="button">制造</button>
+      </nav>
+
+      <div class="card__body" id="param-body">
+        <div class="tab-panel is-on" data-panel="overall">
+          <div class="group">
+            <div class="group__label">核心工况 <span>CORE</span></div>
+            <div class="grid-2" id="fields-overall"></div>
+          </div>
+          <div class="group">
+            <div class="group__label">推进剂与材料 <span>PROPELLANT / MATERIAL</span></div>
+            <div class="grid-2" id="fields-propellant"></div>
+          </div>
+          <div class="note">
+            <span><b>提示</b> 材料“自动推荐”将使用 Inconel 718（热处理态）；液氧/甲烷组合的比冲估算基于 NASA 热力学数据。</span>
+          </div>
+        </div>
+
+        <div class="tab-panel" data-panel="cooling">
+          <div class="group">
+            <div class="group__label">冷却与结构 <span>THERMAL / STRUCTURE</span></div>
+            <div class="grid-2" id="fields-cooling"></div>
+          </div>
+          <div class="group">
+            <div class="group__label">多材料复合 <span>BIMETAL</span></div>
+            <div class="grid-2" id="fields-bimetal"></div>
+          </div>
+          <div class="note" id="limits-note">
+            <span>硬性约束：壁厚 ≥ 8.0 mm，通道 ≥ 2.50 mm，通道半径 ≥ 1.00 mm。</span>
+          </div>
+        </div>
+
+        <div class="tab-panel" data-panel="geometry">
+          <div class="group">
+            <div class="group__label">几何参数 <span>GEOMETRY</span></div>
+            <div class="grid-2" id="fields-geometry"></div>
+          </div>
+          <div class="group">
+            <div class="group__label">安装接口 <span>INTERFACES</span></div>
+            <div class="checks" id="checks-interfaces"></div>
+          </div>
+        </div>
+
+        <div class="tab-panel" data-panel="print">
+          <div class="group">
+            <div class="group__label">打印与制造 <span>ADDITIVE / MACHINING</span></div>
+            <div class="grid-2" id="fields-print"></div>
+          </div>
+          <div class="group">
+            <div class="group__label">后处理 <span>POST</span></div>
+            <div class="checks" id="checks-post"></div>
+          </div>
+          <div class="note">
+            <span>支撑结构会显著增加布尔运算时间；高精度网格更光滑，但生成更慢。</span>
+          </div>
+        </div>
+      </div>
+
+      <footer class="card__foot">
+        <span class="stamp" id="constraint-stamp">WALL ≥ 8.0 MM · CHANNEL ≥ 2.50 MM</span>
+      </footer>
+    </section>
+
+    <!-- 右：设计与运行 -->
+    <section class="card card--output glass" id="output-card" aria-label="设计与运行">
+      <i class="grain"></i>
+      <i class="corner tl"></i><i class="corner tr"></i>
+      <i class="corner bl"></i><i class="corner br"></i>
+
+      <header class="card__head">
+        <div class="card__index">02</div>
+        <div>
+          <h2 class="card__title">设计与运行</h2>
+          <p class="card__sub">DESIGN / TELEMETRY</p>
+        </div>
+        <div class="card__tools">
+          <button class="mini" id="btn-scan" type="button">扫描</button>
+          <button class="mini" id="btn-sensitivity" type="button">敏感度</button>
+          <button class="mini" id="btn-curves" type="button">性能曲线</button>
+          <button class="mini" id="btn-stress" type="button">应力</button>
+          <button class="mini" id="btn-optimize" type="button">优化</button>
+        </div>
+      </header>
+
+      <div class="run">
+        <div class="progress">
+          <div class="progress__meta">
+            <span id="step">等待设计</span>
+            <span id="pct">0.0%</span>
+          </div>
+          <div class="progress__track">
+            <div class="progress__fill" id="progress-fill"></div>
+          </div>
+        </div>
+
+        <div class="metrics" id="metrics">
+          <div class="metric metric--accent">
+            <div class="metric__label">推力 / THRUST</div>
+            <div class="metric__value" data-metric="thrust">—<small>kN</small></div>
+          </div>
+          <div class="metric metric--accent">
+            <div class="metric__label">比冲 / ISP</div>
+            <div class="metric__value" data-metric="isp">—<small>s</small></div>
+          </div>
+          <div class="metric">
+            <div class="metric__label">室压 / CHAMBER</div>
+            <div class="metric__value" data-metric="pc">—<small>MPa</small></div>
+          </div>
+          <div class="metric">
+            <div class="metric__label">喉部直径 / THROAT</div>
+            <div class="metric__value" data-metric="dt">—<small>mm</small></div>
+          </div>
+          <div class="metric">
+            <div class="metric__label">壁厚 / WALL</div>
+            <div class="metric__value" data-metric="wall">—<small>mm</small></div>
+          </div>
+          <div class="metric">
+            <div class="metric__label">通道 / CHANNELS</div>
+            <div class="metric__value" data-metric="channels">—</div>
+          </div>
+          <div class="metric">
+            <div class="metric__label">热壁温度 / T_WALL</div>
+            <div class="metric__value" data-metric="twall">—<small>K</small></div>
+          </div>
+          <div class="metric">
+            <div class="metric__label">压降 / ΔP</div>
+            <div class="metric__value" data-metric="dp">—<small>kPa</small></div>
+          </div>
+          <div class="metric metric--accent">
+            <div class="metric__label">发动机干重 / DRY MASS</div>
+            <div class="metric__value" data-metric="dry">—<small>kg</small></div>
+          </div>
+          <div class="metric metric--accent">
+            <div class="metric__label">推重比 / T/W</div>
+            <div class="metric__value" data-metric="twr">—</div>
+          </div>
+          <div class="metric">
+            <div class="metric__label">总流量 / M_DOT</div>
+            <div class="metric__value" data-metric="mdot">—<small>kg/s</small></div>
+          </div>
+          <div class="metric">
+            <div class="metric__label">部件数 / PARTS</div>
+            <div class="metric__value" data-metric="parts">—</div>
+          </div>
+        </div>
+
+        <div class="assembly" id="assembly">
+          <div class="assembly__head">
+            <span class="assembly__title">整机部件构成 / ASSEMBLY</span>
+            <span class="assembly__cycle" id="assembly-cycle">待设计</span>
+            <span class="assembly__mass" id="assembly-mass">—<small>kg</small></span>
+          </div>
+          <div class="assembly__cats" id="assembly-cats">
+            <div class="assembly__empty">完成设计后显示各部件族的质量分布与闭环校验</div>
+          </div>
+          <div class="assembly__foot">
+            <button class="mini" id="btn-components" type="button" disabled>查看完整部件清单</button>
+            <span class="assembly__hint" id="assembly-hint">尺寸、材料、数量与设计依据</span>
+          </div>
+        </div>
+
+        <div class="summary" id="summary">
+          <span class="muted">设置参数后点击「开始设计」。计算在本地完成，过程可随时取消。</span>
+        </div>
+      </div>
+
+      <div class="log">
+        <div class="log__head">
+          <span class="log__title">运行日志 / LOG</span>
+          <div class="log__tools">
+            <select class="mini-select" id="log-filter" aria-label="日志级别">
+              <option value="ALL">全部</option>
+              <option value="INFO">INFO</option>
+              <option value="WARNING">WARN</option>
+              <option value="ERROR">ERROR</option>
+            </select>
+            <label><input type="checkbox" id="log-scroll" checked>滚动</label>
+            <button class="mini" id="log-clear" type="button">清空</button>
+          </div>
+        </div>
+        <div class="log__body" id="log-body" role="log" aria-live="polite">
+          <div class="log__empty">等待任务</div>
+        </div>
+      </div>
+
+      <footer class="card__foot exports">
+        <span class="stamp">OUTPUT</span>
+        <button class="mini" id="btn-stl" type="button" disabled>STL</button>
+        <button class="mini" id="btn-glb" type="button" disabled>GLB</button>
+        <button class="mini" id="btn-report" type="button" disabled>报告</button>
+        <button class="mini" id="btn-save-project" type="button" disabled>保存项目</button>
+        <button class="mini" id="btn-open-project" type="button">打开项目</button>
+      </footer>
+    </section>
+  </main>
+
+  <footer class="statusbar">
+    <div>LOCAL API · 127.0.0.1</div>
+    <div>单任务队列 · 设计核心 V19.0 · <span id="accel-badge" class="accel-badge">CPU · 软件渲染</span></div>
+    <div id="clock">--:--:--</div>
+  </footer>
+</div>
+
+<div id="modal-root"></div>
+<div class="toast-root" id="toast-root"></div>
+
+<input type="file" id="preset-input" accept=".json,application/json" hidden>
+<input type="file" id="project-input" accept=".rde" hidden>
+
+<script src="/ui/vendor/three.min.js"></script>
+<script src="/ui/vendor/OrbitControls.js"></script>
+<script src="/ui/vendor/GLTFLoader.js"></script>
+<script src="/ui/js/api.js"></script>
+<script src="/ui/js/charts.js"></script>
+<script src="/ui/js/viewer3d.js"></script>
+<script src="/ui/js/glass.js"></script>
+<script src="/ui/js/ui.js"></script>
+<script src="/ui/js/theme.js"></script>
+<script src="/ui/js/modals.js"></script>
+<script src="/ui/js/accel.js"></script>
+<script src="/ui/js/app.js"></script>
+</body>
+</html>

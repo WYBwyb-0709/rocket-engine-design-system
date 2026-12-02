@@ -1,0 +1,25 @@
+# 运行依赖（Windows 10/11 + Python 3.12 实测）
+# 安装：python -m pip install -r requirements.txt
+# 国内网络可加：-i https://pypi.tuna.tsinghua.edu.cn/simple
+
+numpy>=2.0
+scipy>=1.10
+trimesh>=4.0
+manifold3d>=2.5
+matplotlib>=3.7
+
+# 新界面：本地 API + WebView2
+fastapi>=0.115
+uvicorn>=0.30
+pywebview>=5.0
+websockets>=12.0
+
+# 测试
+pytest>=7.0
+httpx>=0.27
+
+# 可选：仅用于验证热力学结果（Cantera 不属于运行依赖）
+# cantera>=3.0
+
+# 可选：打包 exe（打包后可不带 Python 环境运行）
+# pyinstaller>=6.0

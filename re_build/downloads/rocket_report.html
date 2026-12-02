@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8">
+<title>火箭发动机设计报告</title>
+<style>
+  :root { color-scheme: dark; }
+  body { background:#08070c; color:#ece9f6; padding:48px;
+          font-family:"Bahnschrift","Microsoft YaHei",Consolas,monospace; }
+  .wrap { max-width: 920px; margin: 0 auto; }
+  .eyebrow { color:#a678ff; font-size:12px; letter-spacing:.24em; }
+  h1 { font-size:28px; margin:10px 0 6px; font-weight:600; }
+  .meta { color:#a9a4ba; font-size:12px; letter-spacing:.06em; }
+  table { border-collapse:collapse; width:100%; margin-top:28px; font-size:13px; }
+  th, td { border-bottom:1px solid #2a2636; padding:10px 12px; text-align:left; }
+  th { color:#c9b8ff; font-weight:600; letter-spacing:.12em; font-size:11px;
+        text-transform:uppercase; }
+  td:first-child { color:#a9a4ba; width:44%; }
+  tr:hover td { background:rgba(166,120,255,.06); }
+  h2 { font-size:14px; color:#f5b301; letter-spacing:.12em; margin-top:32px; }
+  li { color:#d6d1e4; margin:6px 0; }
+  .rule { height:1px; background:linear-gradient(90deg,#a678ff,transparent);
+           margin-top:28px; }
+</style></head>
+<body><div class="wrap">
+  <div class="eyebrow">ROCKET ENGINE DESIGN / REPORT</div>
+  <h1>火箭发动机设计报告</h1>
+  <div class="meta">生成时间 2026-10-21 22:57:13 &nbsp;·&nbsp; 软件版本 v19.0</div>
+  <table>
+    <tr><th>参数</th><th>值</th></tr>
+    <tr><td>燃料 / 氧化剂</td><td>甲烷 / 液氧</td></tr>
+<tr><td>材料</td><td>Inconel 718 (固溶+时效)</td></tr>
+<tr><td>推力</td><td>50.00 kN</td></tr>
+<tr><td>室压</td><td>4.00 MPa</td></tr>
+<tr><td>混合比</td><td>3.00</td></tr>
+<tr><td>燃烧温度</td><td>3412 K</td></tr>
+<tr><td>比热比</td><td>1.203</td></tr>
+<tr><td>特征速度 c*</td><td>1819.1 m/s</td></tr>
+<tr><td>比冲</td><td>273.3 s</td></tr>
+<tr><td>推力系数</td><td>1.519</td></tr>
+<tr><td>喉部直径</td><td>103.9 mm</td></tr>
+<tr><td>出口直径</td><td>252.1 mm</td></tr>
+<tr><td>面积比</td><td>5.88</td></tr>
+<tr><td>推力室长度</td><td>522.9 mm</td></tr>
+<tr><td>L*（实际/目标）</td><td>1.044 / 1.044 m</td></tr>
+<tr><td>通道数</td><td>30</td></tr>
+<tr><td>螺旋圈数</td><td>1</td></tr>
+<tr><td>冷却通道</td><td>2.50 × 4.30 mm</td></tr>
+<tr><td>冷却剂流量</td><td>4.66 kg/s</td></tr>
+<tr><td>冷却流速</td><td>34.4 m/s</td></tr>
+<tr><td>冷却出口温度</td><td>198 K</td></tr>
+<tr><td>热壁温度</td><td>831 K</td></tr>
+<tr><td>壁面热流</td><td>11.93 MW/m²</td></tr>
+<tr><td>冷却压降</td><td>1.343 MPa</td></tr>
+<tr><td>壁厚（圆柱段）</td><td>4.50 mm</td></tr>
+  </table>
+  <h2>告警</h2><ul><li>冷却自整定未收敛：最终热壁 831 K &gt; 目标 800 K，已取流速上限内热壁最低的方案（建议减薄内衬或改用高导热内衬材料）</li><li>冷却流速 34.4 m/s 偏高，泵功率与压降会显著增加</li><li>通道尺寸已触及材料最小可打印尺寸，实际换热面积可能不足</li><li>悬垂面积占比 2.6%（&gt;45° 需支撑）</li></ul>
+  <div class="rule"></div>
+</div></body></html>
