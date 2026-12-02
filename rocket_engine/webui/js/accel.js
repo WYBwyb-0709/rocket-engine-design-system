@@ -48,9 +48,11 @@
       return;
     }
     const resolved = S.status.resolved;
+    const configError = S.status.config_error || "";
     badge.textContent = resolved.label;
-    badge.classList.toggle("is-warn", isFallback(S.status));
-    badge.title = reasonTexts(resolved).join("；");
+    badge.classList.toggle("is-warn", isFallback(S.status) || !!configError);
+    badge.title = [configError ? "配置错误：" + configError : ""]
+      .concat(reasonTexts(resolved)).filter(Boolean).join("；");
   }
 
   async function refresh() {

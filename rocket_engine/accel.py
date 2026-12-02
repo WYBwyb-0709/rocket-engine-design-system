@@ -945,24 +945,29 @@ def _torch_multi_ms(a: np.ndarray, b: np.ndarray, ordinal: int,
         fallback[3]["note"] = f"多卡初始化失败，已降级单卡：{exc}"
         return fallback
 
-    samples = []
-    parts = []
-    for _ in range(3):
-        start = time.perf_counter()
-        parts = [chunk @ matrix for chunk, matrix in device_chunks]
-        for idx in targets:
-            torch.cuda.synchronize(idx)
-        samples.append((time.perf_counter() - start) * 1000.0)
-    samples.sort()
-    median = samples[len(samples) // 2]
+    try:
+        samples = []
+        parts = []
+        for _ in range(3):
+            start = time.perf_counter()
+            parts = [chunk @ matrix for chunk, matrix in device_chunks]
+            for idx in targets:
+                torch.cuda.synchronize(idx)
+            samples.append((time.perf_counter() - start) * 1000.0)
+        samples.sort()
+        median = samples[len(samples) // 2]
 
-    d2h_start = time.perf_counter()
-    merged = torch.cat([part.cpu() for part in parts], dim=0)
-    torch.cuda.synchronize(targets[0])
-    d2h_ms = (time.perf_counter() - d2h_start) * 1000.0
-    if tuple(merged.shape) != tuple(a.shape):
-        raise RuntimeError(
-            f"多卡合并结果形状 {tuple(merged.shape)} 与参考 {tuple(a.shape)} 不一致")
+        d2h_start = time.perf_counter()
+        merged = torch.cat([part.cpu() for part in parts], dim=0)
+        torch.cuda.synchronize(targets[0])
+        d2h_ms = (time.perf_counter() - d2h_start) * 1000.0
+        if tuple(merged.shape) != tuple(a.shape):
+            raise RuntimeError(
+                f"多卡合并结果形状 {tuple(merged.shape)} 与参考 {tuple(a.shape)} 不一致")
+    except Exception as exc:  # noqa: BLE001
+        fallback = _torch_single_ms(a, b, int(ordinal), reference)
+        fallback[3]["note"] = f"多卡执行失败，已降级单卡：{exc}"
+        return fallback
 
     verification = _compare_result(merged.numpy(), reference,
                                    "CUDA(torch 多卡)")
