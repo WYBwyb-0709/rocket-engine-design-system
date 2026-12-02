@@ -39,12 +39,11 @@
 
 ```bat
 cd rocket_engine
-..\.venv\Scripts\python.exe -m pytest tests\test_accel.py -q      :: 15 passed
+..\.venv\Scripts\python.exe -m pytest tests\test_accel.py -q      :: 16 passed
 ..\.venv\Scripts\python.exe -m pytest tests\test_api.py tests\test_components.py -q  :: 18 passed
+..\.venv\Scripts\python.exe -m pytest tests -q                    :: 178 passed（136.88 s）
 node --check webui\js\accel.js                                    :: 通过
 ```
-
-全量 `pytest tests` 未在本轮完整跑完（GUI 用例耗时/无显示环境），下次可补跑。
 
 ## 交互/视觉取舍
 
