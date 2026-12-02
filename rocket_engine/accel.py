@@ -579,8 +579,12 @@ def _vram_unknown(device: dict[str, Any]) -> bool:
 
 
 def _required_vram_mb(size: int) -> int:
-    """按矩阵规模估算显存需求（3 份 float32 缓冲 + 20% 余量），保底 512 MB。"""
-    needed = int(math.ceil(size * size * 4 * 3 * 1.2 / (1024 * 1024)))
+    """按矩阵规模估算显存需求，保底 512 MB。
+
+    3 份 float32 缓冲（A/B/C）再乘 16 倍余量，覆盖 CUDA 分配器碎片与
+    cuBLAS workspace；因此 512 与 2048 规模的放行阈值不同。
+    """
+    needed = int(math.ceil(size * size * 4 * 3 * 16 / (1024 * 1024)))
     return max(MIN_FREE_MEMORY_MB, needed)
 
 

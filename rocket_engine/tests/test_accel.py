@@ -103,6 +103,11 @@ def test_cpu_and_opengl_resolve_do_not_crash(store, no_gpu):
     assert any("WebGL" in text for text in opengl["reason_texts"])
 
 
+def test_vram_threshold_scales_with_size():
+    assert accel._required_vram_mb(64) == accel.MIN_FREE_MEMORY_MB
+    assert accel._required_vram_mb(2048) > accel._required_vram_mb(512)
+
+
 def test_cuda_request_falls_back_with_structured_reason(store, no_gpu):
     accel.save_settings({"backend": "cuda", "device": 0})
     status = accel.status(gl_available=True)
