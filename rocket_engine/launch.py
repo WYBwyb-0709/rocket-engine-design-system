@@ -30,8 +30,13 @@ def ensure_standard_streams() -> None:
         sys.stderr = open(os.devnull, "w", encoding="utf-8")
 
 
-def initial_window_rect() -> tuple[int, int, int, int]:
-    """返回不超出 Windows 工作区、并居中的窗口矩形 (w, h, x, y)。"""
+def initial_window_rect() -> tuple[int, int, int | None, int | None]:
+    """返回不超出工作区、并居中的窗口矩形 (w, h, x, y)。
+
+    仅 Windows 使用 Win32 工作区；macOS / Linux 交给 pywebview 默认定位。
+    """
+    if os.name != "nt":
+        return 1500, 960, None, None
     try:
         import ctypes
         from ctypes import wintypes

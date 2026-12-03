@@ -1,13 +1,17 @@
 # -*- mode: python ; coding: utf-8 -*-
+import sys
 from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_submodules
 
 SPEC_DIR = Path(SPECPATH)
 
-hiddenimports = ['manifold3d', 'clr', 'pythonnet', 'clr_loader',
-                 'accel', 'render_backend']
+hiddenimports = ['manifold3d', 'accel', 'render_backend']
 hiddenimports += collect_submodules('trimesh')
+
+# Windows COM / SolidWorks 互操作仅存在于 Windows。
+if sys.platform == 'win32':
+    hiddenimports += ['clr', 'pythonnet', 'clr_loader']
 
 # FastAPI / uvicorn：uvicorn 的协议实现是运行时动态导入的，必须显式声明
 hiddenimports += [
@@ -33,12 +37,13 @@ hiddenimports += [
     'anyio._backends._asyncio',
 ]
 
-# pywebview：Windows 下走 WinForms + WebView2
-hiddenimports += [
-    'webview',
-    'webview.platforms.winforms',
-    'webview.platforms.edgechromium',
-]
+# pywebview：Windows 下走 WinForms + WebView2；其它平台由运行时自行选择后端。
+hiddenimports += ['webview']
+if sys.platform == 'win32':
+    hiddenimports += [
+        'webview.platforms.winforms',
+        'webview.platforms.edgechromium',
+    ]
 
 
 a = Analysis(

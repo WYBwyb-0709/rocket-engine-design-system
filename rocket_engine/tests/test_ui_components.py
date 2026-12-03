@@ -16,8 +16,8 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
-import tkinter as tk
-from tkinter import ttk
+tk = pytest.importorskip("tkinter", reason="未安装 tkinter，跳过 Tk 组件测试")
+from tkinter import ttk  # noqa: E402
 
 import ui_components as U
 
