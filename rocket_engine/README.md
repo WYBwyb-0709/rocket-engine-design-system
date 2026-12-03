@@ -1,5 +1,7 @@
 # 火箭发动机设计系统 v19.0
 
+![CI](https://github.com/WYBwyb-0709/rocket-engine-design-system/actions/workflows/ci.yml/badge.svg)
+
 液氧/甲烷（也支持液氢、煤油；液氧/过氧化氢）液体火箭发动机**概念设计**工具：
 一维热力学与喷管设计、再生冷却、结构壁厚/应力估算、参数化三维几何（壳体 + 螺旋冷却通道 + 法兰/凸台/喷注器）、
 **整机部件构成（推力室/喷注器/涡轮泵/燃气发生器或预燃室/阀门/管路/贮箱/机架/点火与测量，含尺寸、材料、数量、质量与闭环校验）**、
@@ -15,9 +17,10 @@ Tkinter 深色界面完整保留，可用 `run_tk.bat` 回退。
 
 ## 1. 环境配置
 
-实测环境：**Windows 10/11 + Python 3.12/3.13**。仓库内 `.venv` 曾因基础解释器缺失而用
+实测环境：**Windows 10/11、macOS、Linux + Python 3.12/3.13**。仓库内 `.venv` 曾因基础解释器缺失而用
 `python -m venv .venv --clear` 重建（当前为 3.13），依赖已按 `requirements.txt` 重装；
-如本机 Python 更新导致 `.venv` 失效，按下面两条命令重建即可。
+如本机 Python 更新导致 `.venv` 失效，按下面两条命令重建即可（Windows 用 `Scripts\activate`，
+macOS / Linux 用 `source .venv/bin/activate`）。
 
 ```bat
 :: 1) 创建虚拟环境（若已有 Python 3.10+ 可跳过创建，直接安装依赖）
@@ -82,13 +85,60 @@ run_tk.bat
 ..\.venv\Scripts\python.exe design.py
 ```
 
+### 2.1 云端任务服务（macOS / Linux / Windows 通用）
+
+桌面版与本机浏览器模式都通过 HTTP 调用同一套任务 API；云端/无图形部署使用 `serve.py`：
+
+```bash
+cd rocket_engine
+ROCKET_TOKEN=<secret> python serve.py --host 0.0.0.0 --port 8000
+```
+
+PowerShell：
+
+```powershell
+$env:ROCKET_TOKEN = "<secret>"
+python serve.py --host 0.0.0.0 --port 8000
+```
+
+监听非回环地址时必须提供 token（否则拒绝启动）。浏览器首次打开
+`http://<host>:8000/?token=<secret>`，服务端写入 HttpOnly Cookie；脚本或独立前端使用
+`Authorization: Bearer <secret>`。`/api/health` 不需要 token，供容器与负载均衡探活。
+
+Docker 部署：
+
+```bash
+docker build -t rocket-engine-server .
+docker run --rm -p 8000:8000 -e ROCKET_TOKEN=<secret> -v rocket-data:/data rocket-engine-server
+```
+
+| 环境变量 | 默认 | 说明 |
+|---|---|---|
+| `ROCKET_HOST` / `ROCKET_PORT` | 127.0.0.1 / 8000 | 监听地址与端口 |
+| `ROCKET_TOKEN` | 空 | 访问 token；非回环监听必填 |
+| `ROCKET_DATA_DIR` | `~` | 材料与主题配置目录（容器内为 `/data`） |
+| `ROCKET_CORS_ORIGINS` | 空 | 逗号分隔的跨域来源，留空不启用 |
+| `ROCKET_MAX_PROJECT_MB` | 300 | 项目文件上传上限 |
+| `ROCKET_FORWARDED_ALLOW_IPS` | 127.0.0.1 | 信任的反向代理地址 |
+| `ROCKET_CLOUD` | 0 | `serve.py` 自动置 1，界面状态栏显示 CLOUD API |
+
+任务仍在服务端线程中执行：`/api/jobs/{id}` 轮询任务状态，`/api/jobs/{id}/wait` 提供长轮询
+（前端默认使用，15 s 超时，有新日志或任务结束立即返回），大响应自动 gzip。当前为
+单进程单任务队列（同一时间只允许一个重计算），多实例部署时每个实例各自持有一份进程内结果。
+
+CI 使用 GitHub Actions 矩阵在 `ubuntu-latest` / `macos-latest` / `windows-latest` 上跑全量测试
+（Linux 在 Xvfb 下运行 Tk 用例）；推送 `v*` tag 或手动触发 `Release` workflow 会在 Windows
+上构建单文件 exe 并上传到对应 Release。
+
 ## 3. 文件说明
 
 | 文件 | 内容 |
 |---|---|
 | `design.py` | 核心算法：NASA 热力学、化学平衡、喷管、冷却、结构、几何、布尔、项目文件、导出（未改动） |
 | `components.py` | 整机部件合成：循环选择（GG / 分级燃烧 / 膨胀）、涡轮泵、喷注器、阀门管路、贮箱增压、机架、点火与传感器；输出部件清单（尺寸/材料/数量/质量/设计依据）、质量与流量/压力预算、10 项闭环校验 |
-| `server.py` | 本地 FastAPI：任务队列、参数校验、估算/扫描/敏感度/曲线/应力/优化、网格/报告/项目/自定义材料 |
+| `server.py` | 本地/云端 FastAPI：任务队列、参数校验、估算/扫描/敏感度/曲线/应力/优化、网格/报告/项目/自定义材料 |
+| `serve.py` | 无图形云端入口：监听地址/端口/token/CORS/代理配置，跨平台启动 uvicorn |
+| `Dockerfile` | 云端镜像（`requirements-server.txt`，/data 持久化，免 Tk/matplotlib/pywebview） |
 | `report.py` | 设计报告生成（TXT / Markdown / 深色 HTML） |
 | `launch.py` | 桌面入口：随机端口、token、uvicorn 线程、pywebview 窗口、原生另存为桥接、浏览器回退 |
 | `webui/` | 零构建前端：`index.html`、`css/`（HSL 强调色令牌 + 液态玻璃）、`js/`（API、图表、3D、弹窗、主流程、`theme.js` 配色）、`vendor/three.js` |

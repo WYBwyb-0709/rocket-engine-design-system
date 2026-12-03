@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import threading
+import sys
 import time
 from pathlib import Path
 
@@ -65,6 +66,8 @@ def test_health_and_bootstrap(client):
     assert health.status_code == 200
     assert health.json()["ok"] is True
     assert health.json()["version"] == server.APP_VERSION
+    assert health.json()["platform"] == sys.platform
+    assert "cloud" in health.json()
 
     boot = client.get("/api/bootstrap").json()
     for key in ("presets", "defaults", "materials", "limits", "fuels", "oxidizers"):
@@ -235,3 +238,23 @@ def test_analysis_requires_design(client):
 
     assert client.get("/api/report?format=txt").status_code == 400
     assert client.get("/api/project/save").status_code == 400
+
+
+def test_token_guard_bearer(client, monkeypatch):
+    monkeypatch.setattr(server, "TOKEN", "cloud-secret")
+    assert client.get("/api/health").status_code == 200
+    assert client.get("/api/bootstrap").status_code == 403
+    allowed = client.get("/api/bootstrap",
+                         headers={"Authorization": "Bearer cloud-secret"})
+    assert allowed.status_code == 200
+
+
+def test_job_long_poll(client):
+    response = client.post("/api/estimate", json={"values": server.DEFAULT_VALUES})
+    job_id = response.json()["job_id"]
+    deadline = time.time() + 120.0
+    snapshot = {"status": "running"}
+    while snapshot["status"] == "running" and time.time() < deadline:
+        snapshot = client.get(f"/api/jobs/{job_id}/wait?timeout=20").json()
+    assert snapshot["status"] == "done", snapshot.get("error")
+    assert snapshot["progress"] == pytest.approx(100.0)

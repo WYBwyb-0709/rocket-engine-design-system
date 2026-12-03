@@ -17,6 +17,7 @@ import math
 import os
 import secrets
 import shutil
+import sys
 import tempfile
 import threading
 import time
@@ -27,6 +28,8 @@ from typing import Any
 
 import numpy as np
 from fastapi import Body, FastAPI, HTTPException, Query, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
@@ -79,6 +82,20 @@ atexit.register(lambda: shutil.rmtree(TEMP_DIR, ignore_errors=True))
 
 MATERIAL_STORE = Path(os.path.expanduser("~/rocket_materials_v19.json"))
 THEME_STORE = Path(os.path.expanduser("~/rocket_theme_v19.json"))
+
+# 云端部署：数据目录、项目上传上限、跨域来源均可通过环境变量覆盖。
+DATA_DIR = Path(os.environ.get("ROCKET_DATA_DIR", "~")).expanduser()
+try:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    MATERIAL_STORE = DATA_DIR / "rocket_materials_v19.json"
+    THEME_STORE = DATA_DIR / "rocket_theme_v19.json"
+except OSError:
+    # 目录不可写时保持用户主目录默认值，避免服务启动失败。
+    pass
+
+MAX_PROJECT_BYTES = int(float(os.environ.get("ROCKET_MAX_PROJECT_MB", "300")) * 1024 * 1024)
+CORS_ORIGINS = [item.strip() for item in os.environ.get("ROCKET_CORS_ORIGINS", "").split(",")
+                if item.strip()]
 
 PRECISION_RES = {"低": 30, "中": 45, "高": 60}
 NOZZLE_TYPES = ["钟形", "气尖式"]
@@ -960,13 +977,39 @@ def worker_optimize(job: Job, raw_values: dict[str, Any]) -> None:
 # ---------------------------------------------------------------------------
 app = FastAPI(title="火箭发动机设计系统 API", version=APP_VERSION, docs_url=None,
               redoc_url=None)
-TOKEN = os.environ.get("RE_TOKEN", "")
+TOKEN = (os.environ.get("ROCKET_TOKEN") or os.environ.get("RE_TOKEN") or "").strip()
+CLOUD_MODE = bool_value(os.environ.get("ROCKET_CLOUD", ""), False)
+
+# 云端：大响应（设计结果、日志、报告）压缩传输；可选跨域供独立前端调用。
+app.add_middleware(GZipMiddleware, minimum_size=1024)
+if CORS_ORIGINS:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=CORS_ORIGINS,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+
+def _bearer_token(request: Request) -> str:
+    header = request.headers.get("authorization", "")
+    if header.lower().startswith("bearer "):
+        return header[7:].strip()
+    return ""
 
 
 @app.middleware("http")
 async def token_guard(request: Request, call_next):
-    if TOKEN and request.url.path != "/favicon.ico":
-        supplied = request.query_params.get("token") or request.cookies.get("re_token")
+    # 健康检查供容器/负载均衡探活；其余路径必须携带 token。
+    open_paths = ("/favicon.ico", "/api/health")
+    if TOKEN and request.url.path not in open_paths:
+        # 跨域预检不携带业务 token，交给 CORS 中间件响应。
+        if CORS_ORIGINS and request.method == "OPTIONS":
+            return await call_next(request)
+        supplied = (request.query_params.get("token")
+                    or request.cookies.get("re_token")
+                    or _bearer_token(request))
         if supplied != TOKEN:
             return JSONResponse({"detail": "forbidden"}, status_code=403)
         response = await call_next(request)
@@ -978,7 +1021,13 @@ async def token_guard(request: Request, call_next):
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "version": APP_VERSION}
+    return {
+        "ok": True,
+        "version": APP_VERSION,
+        "platform": sys.platform,
+        "cloud": CLOUD_MODE,
+        "compute_scope": accel.COMPUTE_SCOPE,
+    }
 
 
 @app.get("/api/bootstrap")
@@ -986,6 +1035,8 @@ def bootstrap():
     return json_safe({
         "version": APP_VERSION,
         "design_version": design.__version__,
+        "cloud": CLOUD_MODE,
+        "platform": sys.platform,
         "presets": PRESETS,
         "defaults": DEFAULT_VALUES,
         "materials": materials_payload(),
@@ -1159,6 +1210,20 @@ def _job_or_404(job_id: str) -> Job:
 @app.get("/api/jobs/{job_id}")
 def job_status(job_id: str, log_from: int = Query(0, ge=0)):
     return json_safe(_job_or_404(job_id).snapshot(log_from))
+
+
+@app.get("/api/jobs/{job_id}/wait")
+def job_wait(job_id: str, log_from: int = Query(0, ge=0),
+             timeout: float = Query(20.0, ge=1.0, le=25.0)):
+    """长轮询：任务结束或产生新日志时立即返回，减少云端轮询请求数。"""
+    job = _job_or_404(job_id)
+    deadline = time.time() + timeout
+    while True:
+        with STATE_LOCK:
+            if (job.status != "running" or len(job.logs) > log_from
+                    or time.time() >= deadline):
+                return json_safe(job.snapshot(log_from))
+        time.sleep(0.15)
 
 
 @app.post("/api/jobs/{job_id}/cancel")
@@ -1352,8 +1417,8 @@ def project_open(payload: dict[str, Any] = Body(...)):
         raw = base64.b64decode(data_b64)
     except Exception as exc:
         raise HTTPException(400, f"项目数据损坏: {exc}") from exc
-    if len(raw) > 300 * 1024 * 1024:
-        raise HTTPException(413, "项目文件过大")
+    if len(raw) > MAX_PROJECT_BYTES:
+        raise HTTPException(413, f"项目文件过大（上限 {MAX_PROJECT_BYTES // (1024 * 1024)} MB）")
     path = TEMP_DIR / f"open_{secrets.token_hex(4)}.rde"
     path.write_bytes(raw)
     try:

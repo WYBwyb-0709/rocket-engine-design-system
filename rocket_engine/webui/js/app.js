@@ -110,6 +110,10 @@
     S.presets = S.boot.presets || {};
     S.materials = S.boot.materials || {};
     S.values = Object.assign({}, S.boot.defaults || {});
+    const endpoint = $("#api-endpoint");
+    if (endpoint) {
+      endpoint.textContent = S.boot.cloud ? "CLOUD API · 服务端计算" : "LOCAL API · 127.0.0.1";
+    }
     buildPresetOptions();
     buildFields();
     syncInputs(Object.keys(S.presets)[0] || "__custom");
@@ -532,7 +536,8 @@
     if (!S.job) return;
     const job = S.job;
     try {
-      const snapshot = await Api.get(`/api/jobs/${job.id}?log_from=${S.logCount}`);
+      const snapshot = await Api.get(
+        `/api/jobs/${job.id}/wait?log_from=${S.logCount}&timeout=15`);
       S.pollErrors = 0;
       appendLogs(snapshot.logs || []);
       S.logCount = Number(snapshot.log_count) || (S.logCount + (snapshot.logs || []).length);
