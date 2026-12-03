@@ -380,7 +380,7 @@
     $("#btn-report").addEventListener("click", () => openReport());
     $("#btn-save-project").addEventListener("click", () => saveProject());
     $("#btn-open-project").addEventListener("click", () => {
-      if (S.busy) return;
+      if (!guardBusy()) return;
       $("#project-input").click();
     });
 
@@ -482,7 +482,7 @@
         saveProject();
       } else if (event.ctrlKey && event.key.toLowerCase() === "o") {
         event.preventDefault();
-        $("#project-input").click();
+        if (guardBusy()) $("#project-input").click();
       } else if (event.ctrlKey && event.key.toLowerCase() === "e") {
         event.preventDefault();
         openReport();
@@ -566,10 +566,14 @@
       handleResult(kind, snapshot.result);
     } else if (snapshot.status === "cancelled") {
       setStatus("已取消", "warn");
+      setProgress(snapshot.progress || 0, "已取消");
       toast("任务已取消", "warn");
     } else {
+      const message = snapshot.error || "任务失败";
+      const brief = message.length > 80 ? message.slice(0, 80) + "…" : message;
       setStatus("错误", "err");
-      toast(snapshot.error || "任务失败", "err");
+      setProgress(snapshot.progress || 0, `任务失败：${brief}`);
+      toast(message, "err");
     }
   }
 
@@ -756,42 +760,66 @@
   function refreshActions() {
     const hasDesign = Boolean(S.result);
     const hasMesh = Boolean(S.hasMesh);
+    const busyHint = S.busy ? "任务运行中，请稍候" : "";
+    const meshHint = busyHint || (hasMesh ? "3D 预览" : "需先完成设计并生成网格");
     const preview = $("#btn-preview");
-    if (preview) preview.disabled = S.busy || !hasMesh;
+    if (preview) {
+      preview.disabled = S.busy || !hasMesh;
+      preview.title = meshHint;
+    }
     ["#btn-stl", "#btn-glb"].forEach((selector) => {
       const element = $(selector);
-      if (element) element.disabled = S.busy || !hasMesh;
+      if (element) {
+        element.disabled = S.busy || !hasMesh;
+        element.title = busyHint || (hasMesh ? `导出 ${selector === "#btn-stl" ? "STL" : "GLB"}` : "需先完成设计并生成网格");
+      }
     });
     const reportButton = $("#btn-report");
-    if (reportButton) reportButton.disabled = S.busy || !hasDesign;
+    if (reportButton) {
+      reportButton.disabled = S.busy || !hasDesign;
+      reportButton.title = busyHint || (hasDesign ? "导出设计报告" : "需先完成一次完整设计");
+    }
     const saveButton = $("#btn-save-project");
-    if (saveButton) saveButton.disabled = S.busy || !(hasDesign && hasMesh);
+    if (saveButton) {
+      saveButton.disabled = S.busy || !(hasDesign && hasMesh);
+      saveButton.title = busyHint || (hasDesign && hasMesh ? "保存项目文件" : "需先完成设计并生成网格");
+    }
     const componentsButton = $("#btn-components");
     if (componentsButton) {
       componentsButton.disabled = S.busy || !(S.parts && S.parts.components);
+      componentsButton.title = busyHint || (S.parts && S.parts.components ? "查看完整部件清单" : "需先完成设计或快速估算");
     }
   }
 
   async function restoreState() {
+    let state;
     try {
-      const state = await Api.get("/api/state");
-      if (state.materials) S.materials = state.materials;
-      if (state.has_design && state.design) {
-        S.result = state.design;
-        S.hasMesh = Boolean(state.has_mesh);
-        S.hasInjector = Boolean(state.has_injector);
-        S.values = Object.assign({}, S.boot.defaults, state.ui_state || {});
-        buildFields();
-        syncInputs("__custom");
-        updateBimetalState();
-        updateMetrics(state.design);
-        renderAssembly(state.design);
-        renderSummary({ design: state.design, warnings: state.design.warnings || [] });
-        setProgress(100, "已恢复上次设计");
-        refreshActions();
-      }
+      state = await Api.get("/api/state");
     } catch (_) {
       // 服务刚启动时没有历史结果，忽略即可
+      return;
+    }
+    if (state.materials) S.materials = state.materials;
+    const restored = state.ui_state || {};
+    const defaults = S.boot.defaults || {};
+    const differs = Object.keys(restored).some((key) =>
+      String(restored[key]) !== String(defaults[key])) ||
+      Object.keys(defaults).some((key) => !(key in restored));
+    if (differs) {
+      S.values = Object.assign({}, defaults, restored);
+      buildFields();
+      syncInputs("__custom");
+      updateBimetalState();
+    }
+    if (state.has_design && state.design) {
+      S.result = state.design;
+      S.hasMesh = Boolean(state.has_mesh);
+      S.hasInjector = Boolean(state.has_injector);
+      updateMetrics(state.design);
+      renderAssembly(state.design);
+      renderSummary({ design: state.design, warnings: state.design.warnings || [] });
+      setProgress(100, "已恢复上次设计");
+      refreshActions();
     }
   }
 
@@ -803,11 +831,25 @@
     if (field) field.classList.toggle("is-invalid", Boolean(invalid));
   }
 
-  function validateParams() {
+  function validateCoreParams() {
     const checks = [
       ["thrust", Number(S.values.thrust) > 0, "推力必须大于 0"],
       ["pc", Number(S.values.pc) > 0, "室压必须大于 0"],
       ["mr", Number(S.values.mr) > 0, "混合比必须大于 0"],
+    ];
+    for (const [key, ok, message] of checks) {
+      setInvalid(key, !ok);
+      if (!ok) {
+        toast(message, "warn");
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function validateParams() {
+    if (!validateCoreParams()) return false;
+    const checks = [
       ["sf", Number(S.values.sf) > 0, "安全系数必须大于 0"],
       ["N_init", Number(S.values.N_init) >= 8, "初始通道数至少为 8"],
       ["coils", Number(S.values.coils) >= 1, "螺旋圈数至少为 1"],
@@ -850,6 +892,7 @@
 
   function startEstimate() {
     if (!guardBusy()) return;
+    if (!validateCoreParams()) return;
     startJob("estimate", "/api/estimate", { values: collectValues() }, "快速估算");
   }
 
@@ -859,6 +902,7 @@
 
   function startSensitivity() {
     if (!guardBusy()) return;
+    if (!validateCoreParams()) return;
     startJob("sensitivity", "/api/sensitivity", { values: collectValues() }, "敏感度分析");
   }
 
@@ -876,6 +920,7 @@
 
   async function startOptimize() {
     if (!guardBusy()) return;
+    if (!validateCoreParams()) return;
     const ok = await confirm(
       "启动设计优化",
       "范围：室压 4–10 MPa，混合比 2.8–4.0。<br>差分进化 20 代 × 种群 6，可能需要数分钟。",
@@ -987,7 +1032,11 @@
   }
 
   async function saveProject() {
-    if (S.busy || !S.hasMesh || !S.result) return;
+    if (S.busy) return;
+    if (!S.hasMesh || !S.result) {
+      toast("完成设计并生成网格后才能保存项目", "warn");
+      return;
+    }
     try {
       await Api.saveUrl("/api/project/save", "rocket_engine_project.rde");
       toast("项目已保存", "ok");
@@ -1031,7 +1080,11 @@
   }
 
   async function exportStl() {
-    if (S.busy || !S.hasMesh) return;
+    if (S.busy) return;
+    if (!S.hasMesh) {
+      toast("完成设计并生成网格后才能导出 STL", "warn");
+      return;
+    }
     try {
       const allowance = Math.max(0, Number(S.values.machining) || 0) / 1000;
       await Api.saveUrl(`/api/export/stl?kind=chamber&allowance=${allowance}`, "chamber.stl");
@@ -1045,7 +1098,11 @@
   }
 
   async function exportGlb() {
-    if (S.busy || !S.hasMesh) return;
+    if (S.busy) return;
+    if (!S.hasMesh) {
+      toast("完成设计并生成网格后才能导出 GLB", "warn");
+      return;
+    }
     try {
       await Api.saveUrl("/api/export/glb?kind=chamber", "chamber.glb");
       if (S.hasInjector) {
@@ -1067,7 +1124,11 @@
   }
 
   function openReport() {
-    if (!S.result || S.busy) return;
+    if (S.busy) return;
+    if (!S.result) {
+      toast("请先完成一次完整设计后再导出报告", "warn");
+      return;
+    }
     const body =
       `<div class="help" style="margin-bottom:14px">报告包含总体参数、整机汇总、部件清单（尺寸/材料/数量/质量/设计依据）与闭环校验。</div>` +
       `<div class="grid-3">` +
@@ -1109,7 +1170,11 @@
   }
 
   function openViewer() {
-    if (S.busy || !S.hasMesh) return;
+    if (S.busy) return;
+    if (!S.hasMesh) {
+      toast("完成设计并生成网格后才能预览", "warn");
+      return;
+    }
     const modal = openModal({
       index: "V1",
       title: "三维预览",
