@@ -502,6 +502,27 @@ STATE = AppState()
 load_custom_materials()
 
 
+def friendly_error(exc: Exception) -> str:
+    """把常见底层异常转成可执行的中文提示，避免界面直接显示英文错误。"""
+    text = str(exc).strip()
+    lowered = text.lower()
+    if isinstance(exc, MemoryError) or "memoryerror" in lowered:
+        return "内存不足：请降低网格精度，或减少螺旋圈数与每圈分段数后重试"
+    if "no module named" in lowered and ("manifold" in lowered or "trimesh" in lowered):
+        return "缺少几何依赖：请安装 manifold3d / trimesh 后重试"
+    if isinstance(exc, PermissionError):
+        return "临时文件写入被拒绝：请检查磁盘权限或安全软件"
+    if isinstance(exc, OSError) and "no space" in lowered:
+        return "磁盘空间不足：请清理临时目录后重试"
+    return text or exc.__class__.__name__
+
+
+def remember_values(values: dict[str, Any]) -> None:
+    """任务启动时记住当前参数，重启界面后可恢复（不仅限完整设计）。"""
+    with STATE_LOCK:
+        STATE.ui_state = dict(values)
+
+
 def start_job(kind: str, worker) -> Job:
     global ACTIVE_JOB
     with STATE_LOCK:
@@ -528,11 +549,11 @@ def start_job(kind: str, worker) -> Job:
             cancelled = "取消" in str(exc)
             with STATE_LOCK:
                 job.status = "cancelled" if cancelled else "error"
-                job.error = None if cancelled else str(exc)
+                job.error = None if cancelled else friendly_error(exc)
                 if cancelled:
                     job.log("任务已取消", "WARNING")
                 else:
-                    job.log(f"错误: {exc}", "ERROR")
+                    job.log(f"错误: {job.error}", "ERROR")
                     job.log(traceback.format_exc(), "ERROR")
         finally:
             with STATE_LOCK:
@@ -732,6 +753,7 @@ def worker_estimate(job: Job, raw_values: dict[str, Any]) -> None:
     mr = float_value(values.get("mr"), 3.4)
     if thrust <= 0 or pc <= 0 or mr <= 0:
         raise ValueError("推力、室压与混合比必须大于 0")
+    remember_values(values)
     material = resolve_material(values)
     coolant = str(values.get("coolant", "甲烷"))
     fuel = str(values.get("fuel", "甲烷"))
@@ -789,6 +811,7 @@ def worker_estimate(job: Job, raw_values: dict[str, Any]) -> None:
 
 def worker_scan(job: Job, body: dict[str, Any]) -> None:
     values = normalize_values(body.get("values", {}))
+    remember_values(values)
     thrust = float_value(values.get("thrust"), 100.0) * 1000.0
     if thrust <= 0:
         raise ValueError("推力必须为正数")
@@ -831,6 +854,7 @@ def worker_scan(job: Job, body: dict[str, Any]) -> None:
 
 def worker_sensitivity(job: Job, raw_values: dict[str, Any]) -> None:
     values = normalize_values(raw_values)
+    remember_values(values)
     thrust = float_value(values.get("thrust"), 100.0) * 1000.0
     pc = float_value(values.get("pc"), 6.0) * 1e6
     mr = float_value(values.get("mr"), 3.4)
@@ -889,6 +913,7 @@ def worker_stress(job: Job, raw_values: dict[str, Any]) -> None:
 
 def worker_optimize(job: Job, raw_values: dict[str, Any]) -> None:
     values = normalize_values(raw_values)
+    remember_values(values)
     thrust = float_value(values.get("thrust"), 100.0) * 1000.0
     if thrust <= 0:
         raise ValueError("推力必须为正数")

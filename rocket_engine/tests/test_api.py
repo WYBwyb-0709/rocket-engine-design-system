@@ -116,6 +116,26 @@ def test_estimate_job_contract(client):
     assert cooling["T_wall_est"] > 300.0
     assert "warnings" in result
 
+    # 估算也会记住参数，重启界面后可恢复上次输入
+    state = client.get("/api/state").json()
+    assert state["ui_state"]["thrust"] == server.DEFAULT_VALUES["thrust"]
+
+
+def test_friendly_error_messages(client, monkeypatch):
+    assert "内存不足" in server.friendly_error(MemoryError())
+    assert "几何依赖" in server.friendly_error(
+        ModuleNotFoundError("No module named 'manifold3d'"))
+    assert server.friendly_error(ValueError("推力必须大于 0")) == "推力必须大于 0"
+
+    def broken(job, values):
+        raise MemoryError()
+
+    monkeypatch.setattr(server, "worker_estimate", broken)
+    response = client.post("/api/estimate", json={"values": server.DEFAULT_VALUES})
+    snapshot = wait_for_job(client, response.json()["job_id"])
+    assert snapshot["status"] == "error"
+    assert "内存不足" in (snapshot["error"] or "")
+
 
 def test_sensitivity_job(client):
     response = client.post("/api/sensitivity", json={"values": server.DEFAULT_VALUES})
